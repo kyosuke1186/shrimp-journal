@@ -1,6 +1,7 @@
 const STORAGE_KEY = "shrimp-journal.entries.v1";
 const SETTINGS_KEY = "shrimp-journal.settings.v1";
 const BACKUP_SHEET_URL = "https://docs.google.com/spreadsheets/d/15Lmy1CxmJ8lcHzxhNwmU4Pq0Sf2ksF-5FYPrFc8JtTU/edit";
+const DEFAULT_BACKUP_URL = "https://script.google.com/macros/s/AKfycbyB5l_tcEo7AcSvFSlRPg4LGyZPY4XtLNX1xm5Ok24aR8NP4u4acHVRLp83iwdViwpF/exec";
 
 const $ = (id) => document.getElementById(id);
 const todayIso = () => new Date().toISOString().slice(0, 10);
@@ -33,7 +34,7 @@ function init() {
     weekday: "long"
   });
   fields.entryDate.value = todayIso();
-  fields.backupUrl.value = settings.backupUrl || "";
+  fields.backupUrl.value = settings.backupUrl || DEFAULT_BACKUP_URL;
   hydrateForm(todayIso());
   bindEvents();
   render();
@@ -108,7 +109,7 @@ function saveEntry(event) {
   render();
   $("promptOutput").value = buildPrompt();
   setBackupStatus("端末に保存しました。必要ならスプシへバックアップできます。");
-  if (settings.backupUrl) backupToSheet();
+  if (fields.backupUrl.value.trim() || settings.backupUrl || DEFAULT_BACKUP_URL) backupToSheet();
 }
 
 function hydrateForm(date) {
@@ -233,7 +234,7 @@ function saveBackupUrl() {
 }
 
 async function backupToSheet() {
-  const backupUrl = fields.backupUrl.value.trim() || settings.backupUrl || "";
+  const backupUrl = fields.backupUrl.value.trim() || settings.backupUrl || DEFAULT_BACKUP_URL;
   if (!backupUrl) {
     setBackupStatus("先にApps Script WebアプリURLを入力してください。", true);
     return;

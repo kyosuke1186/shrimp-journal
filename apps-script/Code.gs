@@ -1,17 +1,38 @@
 const SPREADSHEET_ID = '15Lmy1CxmJ8lcHzxhNwmU4Pq0Sf2ksF-5FYPrFc8JtTU';
 const SHEET_NAME = '日誌';
 const HEADERS = ['記録日', '水温', '足し水', '水換え', 'メモ', '端末保存日時', '同期日時'];
+const TIME_ZONE = 'Asia/Tokyo';
 
 function doPost(e) {
   const payload = JSON.parse(e.postData.contents || '{}');
   const entries = Array.isArray(payload.entries) ? payload.entries : [];
   const sheet = getSheet();
   const syncAt = new Date();
+  const syncAtText = Utilities.formatDate(syncAt, TIME_ZONE, 'yyyy-MM-dd HH:mm:ss');
+  const rows = entries
+    .filter((entry) => entry && entry.date)
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+    .map((entry) => [
+      entry.date,
+      entry.temperature ?? '',
+      entry.topOff ? 'あり' : 'なし',
+      entry.waterChange ? 'あり' : 'なし',
+      entry.memo || '',
+      entry.updatedAt || '',
+      syncAtText
+    ]);
 
-  entries.forEach((entry) => upsertEntry(sheet, entry, syncAt));
+  const lastRow = sheet.getLastRow();
+  if (lastRow >= 2) {
+    sheet.getRange(2, 1, lastRow - 1, HEADERS.length).clearContent();
+  }
+
+  if (rows.length) {
+    sheet.getRange(2, 1, rows.length, HEADERS.length).setValues(rows);
+  }
 
   return ContentService
-    .createTextOutput(JSON.stringify({ ok: true, count: entries.length }))
+    .createTextOutput(JSON.stringify({ ok: true, count: rows.length }))
     .setMimeType(ContentService.MimeType.JSON);
 }
 
@@ -27,29 +48,4 @@ function getSheet() {
   }
 
   return sheet;
-}
-
-function upsertEntry(sheet, entry, syncAt) {
-  if (!entry || !entry.date) return;
-
-  const row = [
-    entry.date,
-    entry.temperature ?? '',
-    entry.topOff ? 'あり' : 'なし',
-    entry.waterChange ? 'あり' : 'なし',
-    entry.memo || '',
-    entry.updatedAt || '',
-    syncAt
-  ];
-
-  const lastRow = sheet.getLastRow();
-  let targetRow = lastRow + 1;
-
-  if (lastRow >= 2) {
-    const dates = sheet.getRange(2, 1, lastRow - 1, 1).getValues().flat();
-    const index = dates.findIndex((value) => String(value).slice(0, 10) === entry.date);
-    if (index >= 0) targetRow = index + 2;
-  }
-
-  sheet.getRange(targetRow, 1, 1, row.length).setValues([row]);
 }
